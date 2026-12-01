@@ -40,6 +40,8 @@ Clasp does not lock while you are in the middle of setting, changing or removing
 
 ## The lock screen
 
+The keypad sits in a white box in the middle of the screen. Behind it, Clasp shows the image from your last KOReader sleep screen (the book cover or image you picked under Settings > Screen > Sleep screen > Wallpaper). If the sleep screen is not set to an image, or the Kindle has not slept yet, the background is plain white. Choose **Keypad size** (Small, Medium or Large) in the Clasp menu to show more or less of the image.
+
 The top line says **Enter PIN**. Under it, a star appears for each digit you type; at most 12 stars are shown, even if you type more.
 
 | Button | What it does |
@@ -100,6 +102,9 @@ Check that a PIN is set and **Lock on suspend** is on. Check that the Kindle its
 
 **After unlocking, the sleep screen is still showing.**
 If KOReader's sleep screen is set to stay until you tap, the lock appears on top of it. Tap once more after unlocking.
+
+**The lock screen is white instead of my wallpaper.**
+Clasp only reuses the sleep screen when it shows an image: under Settings > Screen > Sleep screen > Wallpaper, pick a book cover or an image, and set its border fill to black or white, not "No fill". The image appears after the Kindle has slept once. In landscape the background stays white.
 
 **Keypad taps feel slow.**
 E-ink screens are slow to redraw. Clasp only redraws the row of stars on each tap to keep it quick. Tap one digit, wait for its star, then go on. The full screen is cleaned up when the lock opens.

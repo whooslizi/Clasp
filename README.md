@@ -8,6 +8,7 @@ A PIN lock screen for KOReader on a jailbroken Kindle.
 - Lockgate: optionally unlock when your PIN appears anywhere inside a longer string of digits
 - Manual or Auto confirm: press the check button, or unlock as soon as the right digits are in
 - The PIN is stored salted and hashed (SHA-256), never in plain text
+- Shows your KOReader sleep screen image behind a Small, Medium or Large keypad
 - Asks for a PIN on first run; Check for update from the menu
 
 Clasp only locks KOReader, not the Kindle itself. It is a casual privacy lock, not a security boundary.

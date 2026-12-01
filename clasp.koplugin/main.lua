@@ -1,4 +1,5 @@
 local Device = require("device")
+local Screen = Device.screen
 
 if not Device:isTouchDevice() then
     -- The keypad is touch-only: on a device without a touchscreen the lock could never be opened.
@@ -29,10 +30,36 @@ local settings_file = DataStorage:getSettingsDir() .. "/clasp.lua"
 local needs_setup = lfs.attributes(settings_file, "mode") ~= "file"
 local settings = LuaSettings:open(settings_file)
 local active_lock = nil
+local wallpaper = nil
 local pin_dialog = nil
 
 local function hasPin()
     return settings:has("hash")
+end
+
+-- On Resume the sleep screen is still in the framebuffer: Screensaver:close only schedules a repaint
+-- (frontend/device/kindle/device.lua outofScreenSaver, frontend/ui/screensaver.lua bb_copy).
+local function captureWallpaper()
+    local mode = G_reader_settings:readSetting("screensaver_type")
+    local is_image = mode == "cover" or mode == "document_cover" or mode == "random_image"
+    -- Any other mode, or an image without background, would copy the book page itself.
+    -- shortcut: portrait only, since the sleep screen is drawn rotated in landscape; handle rotation if asked.
+    if not is_image or G_reader_settings:readSetting("screensaver_img_background") == "none"
+            or Screen:getWidth() > Screen:getHeight() then
+        return
+    end
+    local old = wallpaper
+    wallpaper = Screen.bb:copy()
+    if active_lock then
+        active_lock.wallpaper = wallpaper
+    end
+    if old then old:free() end
+end
+
+local function currentWallpaper()
+    if wallpaper and wallpaper:getWidth() == Screen:getWidth() and wallpaper:getHeight() == Screen:getHeight() then
+        return wallpaper
+    end
 end
 
 local function lock()
@@ -50,6 +77,8 @@ local function lock()
                 target = settings:readSetting("hash"),
             },
             on_unlock = function() active_lock = nil end,
+            wallpaper = currentWallpaper(),
+            size = settings:readSetting("keypad_size"),
         }
         UIManager:show(widget, "full")
     end)
@@ -115,6 +144,9 @@ function Clasp:onSuspend()
 end
 
 function Clasp:onResume()
+    if hasPin() then
+        captureWallpaper()
+    end
     if self.lock_pending then
         self.lock_pending = false
         lock()
@@ -237,13 +269,13 @@ local LOCKGATE_HELP = _([[Unlock when your PIN appears anywhere in what you type
 
 This makes guessing much easier: one long string of digits tries many PINs at once.]])
 
-local function confirmModeItem(text, mode)
+local function radioItem(key, default, text, value)
     return {
         text = text,
         radio = true,
-        checked_func = function() return (settings:readSetting("confirm_mode") or "manual") == mode end,
+        checked_func = function() return (settings:readSetting(key) or default) == value end,
         callback = function()
-            settings:saveSetting("confirm_mode", mode)
+            settings:saveSetting(key, value)
             settings:flush()
         end,
     }
@@ -315,8 +347,17 @@ function Clasp:addToMainMenu(menu_items)
                 end,
                 help_text = _("Manual: press the check button to unlock. Auto: unlock as soon as the right digits are typed."),
                 sub_item_table = {
-                    confirmModeItem(_("Manual"), "manual"),
-                    confirmModeItem(_("Auto"), "auto"),
+                    radioItem("confirm_mode", "manual", _("Manual"), "manual"),
+                    radioItem("confirm_mode", "manual", _("Auto"), "auto"),
+                },
+            },
+            {
+                text = _("Keypad size"),
+                help_text = _("The lock screen shows your KOReader sleep screen image behind the keypad. A smaller keypad leaves more of it visible."),
+                sub_item_table = {
+                    radioItem("keypad_size", "medium", _("Small"), "small"),
+                    radioItem("keypad_size", "medium", _("Medium"), "medium"),
+                    radioItem("keypad_size", "medium", _("Large"), "large"),
                 },
                 separator = true,
             },

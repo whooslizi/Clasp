@@ -36,6 +36,7 @@ spec/
 | `modal = true` and `handleEvent` returning `true` | block all input below the lock | `frontend/ui/widget/screensaverlockwidget.lua`, `UIManager:sendEvent` in `frontend/ui/uimanager.lua` |
 | `UIManager:isWidgetShown` | "is a PIN dialog open" | `frontend/ui/uimanager.lua` |
 | `InputContainer`, `ButtonTable` (with `icon`), `TextWidget`, `FrameContainer`, `CenterContainer`, `VerticalGroup` | lock screen layout | `frontend/ui/widget/` |
+| `Screen.bb:copy()`, `bb:blitFrom`, `bb:paintRect` | sleep-screen wallpaper behind the keypad | `frontend/ui/screensaver.lua` (`bb_copy`), koreader-base `ffi/blitbuffer.lua` |
 | Icons `check` and `chevron.left` (no backspace icon exists) | confirm and backspace keys | `resources/icons/mdlight/` |
 | `InputDialog` (`input_type = "number"`, `text_type = "password"`), `SpinWidget`, `InfoMessage` | PIN entry, idle minutes, notices | `frontend/ui/widget/` |
 | `LuaSettings:open`, `DataStorage:getSettingsDir()` | settings file | `frontend/luasettings.lua`, `datastorage.lua`, `plugins/autostandby.koplugin/main.lua` |
@@ -58,6 +59,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 | `set_time` | idle lock in minutes, `0` = off | `0` |
 | `lockgate` | substring unlock | `false` |
 | `confirm_mode` | `"manual"` or `"auto"` | `"manual"` |
+| `keypad_size` | `"small"`, `"medium"` or `"large"` (share of the short side in `LockScreen.SIZES`) | `"medium"` |
 
 ## Testing
 
@@ -75,6 +77,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 - **Input swallowing.** The lock is `modal` and its `handleEvent` always returns `true`, so `UIManager:sendEvent` stops before ReaderUI. Gestures from `gestures.koplugin` are touch zones on ReaderUI, so they never see the event. Power-button handling happens at the device layer and is unaffected.
 - **First run.** If `clasp.lua` does not exist when the plugin loads, the first `Clasp` instance opens the set-PIN flow with no Cancel button, and starts over on a mismatch. Removing a PIN later keeps the file, so it does not ask again.
 - **Update check only.** Check for update reports a newer release and its URL; it does not download or install anything.
+- **Wallpaper is a copy of the sleep screen.** On Resume, before anything repaints, `main.lua` copies the framebuffer, which still shows KOReader's sleep screen. It only does this when `screensaver_type` is an image mode with a background, and in portrait; otherwise the copy could be the book page. Idle and Lock now reuse the last copy. Clasp never builds or draws the screensaver itself.
 - **Touch only.** On devices without a touchscreen the plugin returns `{ disabled = true }`, since the keypad could not be used.
 
 ## Releases

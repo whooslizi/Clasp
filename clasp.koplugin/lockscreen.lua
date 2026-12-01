@@ -28,7 +28,12 @@ local LockScreen = InputContainer:extend{
     covers_fullscreen = true,
     opts = nil,      -- Confirm options: auto, lockgate, len, hash, target
     on_unlock = nil,
+    wallpaper = nil, -- full-screen blitbuffer painted behind the keypad, or nil for white
+    size = "medium",
 }
+
+-- Keypad width as a share of the screen's short side.
+LockScreen.SIZES = { small = 0.5, medium = 0.65, large = 0.8 }
 
 function LockScreen:init()
     self.buf = ""
@@ -42,9 +47,9 @@ function LockScreen:init()
 
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
-    local width = math.floor(math.min(sw, sh) * 0.8)
-    local key_height = Screen:scaleBySize(64)
-    local icon_size = Screen:scaleBySize(36)
+    local width = math.floor(math.min(sw, sh) * (LockScreen.SIZES[self.size] or LockScreen.SIZES.medium))
+    local key_height = math.floor(width / 6)
+    local icon_size = math.floor(key_height / 2)
 
     self.title = TextWidget:new{
         text = _("Enter PIN"),
@@ -104,20 +109,29 @@ function LockScreen:init()
         },
     }
 
-    self[1] = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE,
-        bordersize = 0,
-        padding = 0,
-        CenterContainer:new{
-            dimen = Geom:new{ w = sw, h = sh },
+    self[1] = CenterContainer:new{
+        dimen = Geom:new{ w = sw, h = sh },
+        FrameContainer:new{
+            background = Blitbuffer.COLOR_WHITE,
+            radius = Size.radius.window,
+            padding = Size.padding.large,
             VerticalGroup:new{
                 align = "center",
                 self.status,
-                VerticalSpan:new{ width = Size.span.vertical_large * 4 },
+                VerticalSpan:new{ width = Size.span.vertical_large * 2 },
                 self.keypad,
             },
         },
     }
+end
+
+function LockScreen:paintTo(bb, x, y)
+    if self.wallpaper then
+        bb:blitFrom(self.wallpaper, x, y, 0, 0, self.dimen.w, self.dimen.h)
+    else
+        bb:paintRect(x, y, self.dimen.w, self.dimen.h, Blitbuffer.COLOR_WHITE)
+    end
+    InputContainer.paintTo(self, bb, x, y)
 end
 
 -- Returning true stops UIManager:sendEvent here, so ReaderUI and its gestures never see input
