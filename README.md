@@ -16,8 +16,9 @@ Clasp only locks KOReader, not the Kindle itself. It is a casual privacy lock, n
 1. Download `clasp.koplugin-v<version>.zip` from the latest release, or clone this repo.
 2. Copy the `clasp.koplugin` folder into `koreader/plugins/` on the Kindle.
 3. Restart KOReader.
+4. Set a PIN under Tools > More tools > Clasp.
 
 ## More
 
-- [docs.md](docs.md): user guide
+- [docs.md](docs.md): user guide (setup, Lockgate, forgot PIN, FAQ)
 - [CLAUDE.md](CLAUDE.md): developer notes

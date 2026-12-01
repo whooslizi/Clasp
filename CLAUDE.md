@@ -1,25 +1,78 @@
 # Clasp: developer and agent notes
 
-Clasp is a KOReader plugin that puts a PIN lock screen over KOReader. User-facing behavior is described in `docs.md`; this file covers how the code is built and the rules for working on it.
+Clasp is a KOReader plugin that puts a PIN lock screen over KOReader. User-facing behavior lives in [docs.md](docs.md); read it there instead of duplicating it here. This file covers how the code is built and the rules for working on it.
 
 ## Architecture
 
 ```
 clasp.koplugin/
-  _meta.lua        plugin metadata (name "clasp", fullname "Clasp")
-  main.lua         plugin entry: menu, lock triggers, settings I/O, fail-open wrapper
-  lockscreen.lua   full-screen lock widget: dots, keypad, consumes all input
-  pinstore.lua     salt + SHA-256 hashing and PIN verification
-  matcher.lua      pure Lua: exact and substring (Lockgate) matching on hashes
-  confirm.lua      pure Lua: input buffer and confirm-mode decisions
-spec/              unit tests for the pure modules
+  _meta.lua        plugin metadata (name "clasp", fullname "Clasp", version)
+  main.lua         plugin entry: settings, menu, PIN dialogs, triggers, lock()
+  lockscreen.lua   full-screen keypad widget; swallows all input; cooldown constants at the top
+  pinstore.lua     random salt, salted SHA-256, PIN validation (4 to 12 digits)
+  matcher.lua      pure Lua: exact, suffix and substring matching on hashes
+  confirm.lua      pure Lua: rolling 32-digit buffer and Manual/Auto decisions
+spec/
+  run.lua          plain Lua test runner
+  *_spec.lua       tests for matcher.lua and confirm.lua
+.github/workflows/release.yml   test, zip and release on push to eoleun
 ```
 
-`matcher.lua` and `confirm.lua` must not require any KOReader module, so they can be tested with plain Lua.
+- `matcher.lua` and `confirm.lua` must not require any KOReader module. The hash function is passed in, so tests use a stand-in.
+- `main.lua` keeps the settings object, the active lock and the open PIN dialog at module level. ReaderUI and FileManager each create their own `Clasp` instance, and all of them must see one lock.
+- Plugin modules are found through the plugin folder that `frontend/pluginloader.lua` puts on `package.path` while loading. The names `matcher`, `confirm`, `pinstore` and `lockscreen` do not clash with KOReader core modules.
+
+## KOReader APIs used
+
+| API | Used for | Source |
+|---|---|---|
+| `WidgetContainer:extend`, `self.ui.menu:registerToMainMenu`, `sorting_hint = "more_tools"` | plugin and menu entry | `plugins/hello.koplugin/main.lua`, `frontend/ui/elements/reader_menu_order.lua` |
+| `onSuspend` / `onResume` (broadcast events) | cover and power-button trigger | `frontend/device/generic/device.lua` (`_beforeSuspend`, `_afterResume`) |
+| `UIManager.event_hook:registerWidget("InputEvent", self)`, `onInputEvent` | idle timer reset | `plugins/autosuspend.koplugin/main.lua`, `frontend/ui/hook_container.lua` |
+| `UIManager:getElapsedTimeSinceBoot`, `time.to_number`, `UIManager:scheduleIn` / `unschedule` | idle timer | `plugins/autosuspend.koplugin/main.lua`, `frontend/ui/time.lua` |
+| `UIManager:show` / `close` with `"full"`, `UIManager:setDirty(widget, fn)` with `"fast"` | e-ink refresh | `frontend/ui/uimanager.lua` |
+| `modal = true` and `handleEvent` returning `true` | block all input below the lock | `frontend/ui/widget/screensaverlockwidget.lua`, `UIManager:sendEvent` in `frontend/ui/uimanager.lua` |
+| `UIManager:isWidgetShown` | "is a PIN dialog open" | `frontend/ui/uimanager.lua` |
+| `InputContainer`, `ButtonTable` (with `icon`), `TextWidget`, `FrameContainer`, `CenterContainer`, `VerticalGroup` | lock screen layout | `frontend/ui/widget/` |
+| Icons `check` and `chevron.left` (no backspace icon exists) | confirm and backspace keys | `resources/icons/mdlight/` |
+| `InputDialog` (`input_type = "number"`, `text_type = "password"`), `SpinWidget`, `InfoMessage` | PIN entry, idle minutes, notices | `frontend/ui/widget/` |
+| `LuaSettings:open`, `DataStorage:getSettingsDir()` | settings file | `frontend/luasettings.lua`, `datastorage.lua`, `plugins/autostandby.koplugin/main.lua` |
+| `require("ffi/sha2").sha256`, `.bin_to_hex` | hashing | koreader-base `ffi/sha2.lua` |
+| `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
+
+## Settings
+
+All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.lua"`). Deleting the file resets Clasp.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `salt` | 32 hex chars, from `/dev/urandom` (falls back to `math.random`) | unset |
+| `hash` | `sha256(salt .. pin)`, hex | unset; no hash means no lock |
+| `pin_length` | digits in the PIN, needed for window matching | unset |
+| `lock_on_suspend` | lock on wake after cover or power button | `true` (nil counts as true) |
+| `set_time` | idle lock in minutes, `0` = off | `0` |
+| `lockgate` | substring unlock | `false` |
+| `confirm_mode` | `"manual"` or `"auto"` | `"manual"` |
+
+## Testing
+
+- Unit tests: `lua spec/run.lua` from the repo root. Any Lua 5.1 or later works; CI uses `lua5.1`. Exit code is non-zero on failure.
+- Lint: `luacheck --std luajit --no-max-line-length clasp.koplugin spec`.
+- `pinstore.lua` is not unit tested: koreader-base `sha2.lua` needs LuaJIT or Lua 5.1 to 5.4, and fails to load on Lua 5.5.
+- In KOReader: install the desktop emulator (`./kodev run` in a koreader checkout, see its `doc/Building.md`) or a desktop KOReader build, copy `clasp.koplugin` into its `plugins/` folder, set a PIN and use Lock now. Check that taps, swipes and configured gestures do nothing while locked, and that a wrong PIN shows "Wrong PIN".
+
+## Design decisions
+
+- **Flag on suspend, lock on resume.** `onSuspend` only sets `lock_pending`; `onResume` shows the lock. Drawing during suspend would fight the screensaver and the suspend refresh.
+- **Idempotent lock.** `lock()` returns early if a lock is up, a PIN dialog is shown, or no PIN is set. The idle timer keeps running while locked and just no-ops.
+- **Fail open.** `lock()` runs inside `pcall`; on error it logs with `logger.err` and leaves the reader unlocked. Every keypad callback is wrapped the same way and unlocks on error. Nothing about the lock state is saved, so a restart always comes up unlocked.
+- **Hashed sliding-window matching.** Only the salted hash and the PIN length are stored. Lockgate hashes every window of `pin_length` digits in the buffer (at most 29 for a 32-digit buffer) and compares against the stored hash. Auto mode with Lockgate only hashes the last window.
+- **Input swallowing.** The lock is `modal` and its `handleEvent` always returns `true`, so `UIManager:sendEvent` stops before ReaderUI. Gestures from `gestures.koplugin` are touch zones on ReaderUI, so they never see the event. Power-button handling happens at the device layer and is unaffected.
+- **Touch only.** On devices without a touchscreen the plugin returns `{ disabled = true }`, since the keypad could not be used.
 
 ## Releases
 
-`.github/workflows/release.yml` runs on every push to `eoleun`. It reads `version` from `clasp.koplugin/_meta.lua`, zips `clasp.koplugin/` and publishes a GitHub release tagged `v<version>`. If that tag already has a release, it does nothing. To ship, bump `version` in `_meta.lua`.
+`.github/workflows/release.yml` runs on every push to `eoleun`. It runs the unit tests, reads `version` from `clasp.koplugin/_meta.lua`, zips `clasp.koplugin/` and publishes a GitHub release tagged `v<version>`. If that tag already has a release, it does nothing. To ship, bump `version` in `_meta.lua`.
 
 ## Agent rules
 
@@ -35,3 +88,4 @@ These are standing instructions for anyone (human or agent) working in this repo
 8. No filler: no placeholder features, no dead code, no "TODO: implement later" in committed code.
 9. User-facing strings say "Clasp", never "screenlock".
 10. `AGENTS.md` contains only the text `CLAUDE.md`, pointing agents here. Do not copy this file into it.
+11. Keep user-facing behavior in `docs.md` and developer detail here. Run `lua spec/run.lua` and luacheck before committing Lua changes.
