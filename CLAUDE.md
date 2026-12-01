@@ -17,6 +17,10 @@ spec/              unit tests for the pure modules
 
 `matcher.lua` and `confirm.lua` must not require any KOReader module, so they can be tested with plain Lua.
 
+## Releases
+
+`.github/workflows/release.yml` runs on every push to `eoleun`. It reads `version` from `clasp.koplugin/_meta.lua`, zips `clasp.koplugin/` and publishes a GitHub release tagged `v<version>`. If that tag already has a release, it does nothing. To ship, bump `version` in `_meta.lua`.
+
 ## Agent rules
 
 These are standing instructions for anyone (human or agent) working in this repo.
