@@ -41,5 +41,5 @@ jobs:
           gh release create "${{ steps.meta.outputs.tag }}" \
             "clasp.koplugin-${{ steps.meta.outputs.tag }}.zip" \
             --target "${{ github.sha }}" \
-            --title "Clasp ${{ steps.meta.outputs.tag }}" \
+            --title "${{ steps.meta.outputs.tag }}" \
             --generate-notes
