@@ -27,7 +27,7 @@ These are standing instructions for anyone (human or agent) working in this repo
 
 1. No emoji anywhere: code, comments, UI strings, commit messages, docs.
 2. Never run `git push`. Never add or change remotes. Never force anything. Do not rename the repo.
-3. Small, focused commits: one logical change each, imperative mood (`Add PIN matcher module`). No "WIP", no "misc fixes", no giant commits.
+3. Small, focused commits: one logical change each, Conventional Commits prefix plus imperative mood (`feat: add PIN matcher module`, `fix: ...`, `docs: ...`, `test: ...`). No "WIP", no "misc fixes", no giant commits.
 4. Plan before coding: read the repo, propose the file changes and commit list, and wait for approval.
 5. Stop after each agreed milestone, show `git log --oneline` and a short summary, and wait.
 6. Do not guess KOReader APIs. Check the KOReader source (github.com/koreader/koreader, `frontend/` and `plugins/`) and cite the file you based a call on.
