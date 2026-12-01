@@ -8,6 +8,7 @@ A PIN lock screen for KOReader on a jailbroken Kindle.
 - Lockgate: optionally unlock when your PIN appears anywhere inside a longer string of digits
 - Manual or Auto confirm: press the check button, or unlock as soon as the right digits are in
 - The PIN is stored salted and hashed (SHA-256), never in plain text
+- Asks for a PIN on first run; Check for update from the menu
 
 Clasp only locks KOReader, not the Kindle itself. It is a casual privacy lock, not a security boundary.
 
@@ -16,7 +17,7 @@ Clasp only locks KOReader, not the Kindle itself. It is a casual privacy lock, n
 1. Download `clasp.koplugin-v<version>.zip` from the latest release, or clone this repo.
 2. Copy the `clasp.koplugin` folder into `koreader/plugins/` on the Kindle.
 3. Restart KOReader.
-4. Set a PIN under Tools > More tools > Clasp.
+4. Choose a PIN when Clasp asks. Settings are under Tools > More tools > Clasp.
 
 ## More
 

@@ -12,13 +12,15 @@ clasp.koplugin/
   pinstore.lua     random salt, salted SHA-256, PIN validation (4 to 12 digits)
   matcher.lua      pure Lua: exact, suffix and substring matching on hashes
   confirm.lua      pure Lua: rolling 32-digit buffer and Manual/Auto decisions
+  updater.lua      version comparison (pure) and the GitHub latest-release request
 spec/
   run.lua          plain Lua test runner
-  *_spec.lua       tests for matcher.lua and confirm.lua
+  *_spec.lua       tests for matcher.lua, confirm.lua and updater.isNewer
 .github/workflows/release.yml   test, zip and release on push to eoleun
 ```
 
-- `matcher.lua` and `confirm.lua` must not require any KOReader module. The hash function is passed in, so tests use a stand-in.
+- `matcher.lua` and `confirm.lua` must not require any KOReader module. The hash function is passed in, so tests use a stand-in. `updater.lua` requires its network modules inside `fetchLatest` for the same reason.
+- `Updater.REPO` is the GitHub `owner/name` the update check asks. Change it if the repo is renamed; LuaSocket may not follow GitHub's redirect.
 - `main.lua` keeps the settings object, the active lock and the open PIN dialog at module level. ReaderUI and FileManager each create their own `Clasp` instance, and all of them must see one lock.
 - Plugin modules are found through the plugin folder that `frontend/pluginloader.lua` puts on `package.path` while loading. The names `matcher`, `confirm`, `pinstore` and `lockscreen` do not clash with KOReader core modules.
 
@@ -38,11 +40,14 @@ spec/
 | `InputDialog` (`input_type = "number"`, `text_type = "password"`), `SpinWidget`, `InfoMessage` | PIN entry, idle minutes, notices | `frontend/ui/widget/` |
 | `LuaSettings:open`, `DataStorage:getSettingsDir()` | settings file | `frontend/luasettings.lua`, `datastorage.lua`, `plugins/autostandby.koplugin/main.lua` |
 | `require("ffi/sha2").sha256`, `.bin_to_hex` | hashing | koreader-base `ffi/sha2.lua` |
+| `NetworkMgr:runWhenOnline` | turn on Wi-Fi before the update check | `frontend/ui/network/manager.lua` |
+| `socket.http` with `ltn12` sink, `socketutil:set_timeout`, `rapidjson.decode` | GitHub releases API request | `plugins/exporter.koplugin/base.lua`, `frontend/socketutil.lua` |
+| `lfs.attributes(file, "mode")` | first-run detection | `frontend/luasettings.lua` |
 | `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
 
 ## Settings
 
-All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.lua"`). Deleting the file resets Clasp.
+All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.lua"`). Deleting the file resets Clasp, and the next start asks for a new PIN.
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -68,6 +73,8 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 - **Fail open.** `lock()` runs inside `pcall`; on error it logs with `logger.err` and leaves the reader unlocked. Every keypad callback is wrapped the same way and unlocks on error. Nothing about the lock state is saved, so a restart always comes up unlocked.
 - **Hashed sliding-window matching.** Only the salted hash and the PIN length are stored. Lockgate hashes every window of `pin_length` digits in the buffer (at most 29 for a 32-digit buffer) and compares against the stored hash. Auto mode with Lockgate only hashes the last window.
 - **Input swallowing.** The lock is `modal` and its `handleEvent` always returns `true`, so `UIManager:sendEvent` stops before ReaderUI. Gestures from `gestures.koplugin` are touch zones on ReaderUI, so they never see the event. Power-button handling happens at the device layer and is unaffected.
+- **First run.** If `clasp.lua` does not exist when the plugin loads, the first `Clasp` instance opens the set-PIN flow with no Cancel button, and starts over on a mismatch. Removing a PIN later keeps the file, so it does not ask again.
+- **Update check only.** Check for update reports a newer release and its URL; it does not download or install anything.
 - **Touch only.** On devices without a touchscreen the plugin returns `{ disabled = true }`, since the keypad could not be used.
 
 ## Releases

@@ -9,9 +9,11 @@ local DataStorage = require("datastorage")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
 local LuaSettings = require("luasettings")
+local NetworkMgr = require("ui/network/manager")
 local SpinWidget = require("ui/widget/spinwidget")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local time = require("ui/time")
 local T = require("ffi/util").template
@@ -19,9 +21,13 @@ local _ = require("gettext")
 local LockScreen = require("lockscreen")
 local Matcher = require("matcher")
 local PinStore = require("pinstore")
+local Updater = require("updater")
 
 -- Shared by every Clasp instance: ReaderUI and FileManager each create their own.
-local settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/clasp.lua")
+local settings_file = DataStorage:getSettingsDir() .. "/clasp.lua"
+-- No settings file yet means a fresh install (or one reset by deleting it): ask for a PIN at once.
+local needs_setup = lfs.attributes(settings_file, "mode") ~= "file"
+local settings = LuaSettings:open(settings_file)
 local active_lock = nil
 local pin_dialog = nil
 
@@ -67,6 +73,10 @@ function Clasp:init()
     -- As in plugins/autosuspend.koplugin/main.lua; the hook also unregisters on onCloseWidget.
     UIManager.event_hook:registerWidget("InputEvent", self)
     self:scheduleIdle()
+    if needs_setup then
+        needs_setup = false
+        UIManager:nextTick(function() self:setPin(true) end)
+    end
 end
 
 function Clasp:onInputEvent()
@@ -117,31 +127,33 @@ local function info(text)
     UIManager:show(InfoMessage:new{ text = text, timeout = 3 })
 end
 
-local function askPin(title, on_done)
+-- required: no Cancel button, used for the first-run setup.
+local function askPin(title, on_done, required, description)
+    local buttons = {}
+    if not required then
+        table.insert(buttons, {
+            text = _("Cancel"),
+            id = "close",
+            callback = function()
+                UIManager:close(pin_dialog)
+            end,
+        })
+    end
+    table.insert(buttons, {
+        text = _("OK"),
+        is_enter_default = true,
+        callback = function()
+            local text = pin_dialog:getInputText()
+            UIManager:close(pin_dialog)
+            on_done(text)
+        end,
+    })
     pin_dialog = InputDialog:new{
         title = title,
+        description = description,
         input_type = "number",
         text_type = "password",
-        buttons = {
-            {
-                {
-                    text = _("Cancel"),
-                    id = "close",
-                    callback = function()
-                        UIManager:close(pin_dialog)
-                    end,
-                },
-                {
-                    text = _("OK"),
-                    is_enter_default = true,
-                    callback = function()
-                        local text = pin_dialog:getInputText()
-                        UIManager:close(pin_dialog)
-                        on_done(text)
-                    end,
-                },
-            },
-        },
+        buttons = { buttons },
     }
     UIManager:show(pin_dialog)
     pin_dialog:onShowKeyboard()
@@ -165,16 +177,24 @@ local function withCurrentPin(next_step)
     end)
 end
 
-function Clasp:setPin()
+-- required: first-run setup, which starts over on a mistake instead of giving up.
+function Clasp:setPin(required, problem)
+    local function fail(message)
+        if required then
+            self:setPin(true, message)
+        else
+            info(message .. " " .. _("Nothing was changed."))
+        end
+    end
     withCurrentPin(function()
         askPin(T(_("New PIN (%1 to %2 digits)"), PinStore.MIN_LENGTH, PinStore.MAX_LENGTH), function(pin)
             if not PinStore.isValid(pin) then
-                info(T(_("A PIN must be %1 to %2 digits. Nothing was changed."), PinStore.MIN_LENGTH, PinStore.MAX_LENGTH))
+                fail(T(_("A PIN must be %1 to %2 digits."), PinStore.MIN_LENGTH, PinStore.MAX_LENGTH))
                 return
             end
             askPin(_("Repeat new PIN"), function(again)
                 if again ~= pin then
-                    info(_("The PINs did not match. Nothing was changed."))
+                    fail(_("The PINs did not match."))
                     return
                 end
                 for key, value in pairs(PinStore.create(pin)) do
@@ -183,8 +203,8 @@ function Clasp:setPin()
                 settings:flush()
                 self:scheduleIdle()
                 info(_("PIN saved. Clasp is on."))
-            end)
-        end)
+            end, required)
+        end, required, problem or (required and _("Welcome to Clasp. Choose a PIN to lock KOReader.")))
     end)
 end
 
@@ -197,6 +217,20 @@ function Clasp:removePin()
         self:scheduleIdle()
         info(_("PIN removed. Clasp is off."))
     end)
+end
+
+function Clasp:checkForUpdate()
+    local current = dofile(self.path .. "/_meta.lua").version
+    local ok, tag, detail = pcall(Updater.fetchLatest)
+    local text
+    if not (ok and tag) then
+        text = T(_("Could not check for updates.\n\n%1"), tostring(ok and detail or tag))
+    elseif Updater.isNewer(tag, current) then
+        text = T(_("Clasp %1 is available. You have v%2.\n\nDownload it from:\n%3\n\nThen replace the clasp.koplugin folder and restart KOReader."), tag, current, detail)
+    else
+        text = T(_("Clasp v%1 is up to date."), current)
+    end
+    UIManager:show(InfoMessage:new{ text = text })
 end
 
 local LOCKGATE_HELP = _([[Unlock when your PIN appears anywhere in what you type. Example: with PIN 131366, typing 19191919131366191919 unlocks.
@@ -290,6 +324,12 @@ function Clasp:addToMainMenu(menu_items)
                 text = _("Lock now"),
                 enabled_func = hasPin,
                 callback = function() lock() end,
+            },
+            {
+                text = _("Check for update"),
+                callback = function()
+                    NetworkMgr:runWhenOnline(function() self:checkForUpdate() end)
+                end,
             },
         },
     }

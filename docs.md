@@ -10,8 +10,9 @@ Clasp is a casual privacy lock. It keeps someone from opening your current book 
 2. Connect the Kindle to your computer with USB.
 3. Copy the `clasp.koplugin` folder into `koreader/plugins/` on the Kindle.
 4. Eject the Kindle and restart KOReader.
+5. Clasp asks you to choose a PIN straight away. Type it, then type it again. Until you finish, it keeps asking.
 
-To update, do the same and replace the old `clasp.koplugin` folder. Your PIN and settings are kept, because they live in a separate file.
+To see if there is a newer version, tap **Check for update** in the Clasp menu (this turns on Wi-Fi if needed). To update, download the new zip and replace the old `clasp.koplugin` folder the same way. Your PIN and settings are kept, because they live in a separate file.
 
 Clasp needs a touchscreen. On a Kindle without one, it stays switched off.
 
@@ -21,7 +22,7 @@ Open the KOReader top menu, tap the Tools tab (the wrench), then **More tools**,
 
 ## Setting, changing and removing a PIN
 
-- **Set PIN**: type a new PIN of 4 to 12 digits, then type it again to confirm. Clasp is on as soon as a PIN is saved.
+- **Set PIN**: type a new PIN of 4 to 12 digits, then type it again to confirm. Clasp is on as soon as a PIN is saved. On a fresh install Clasp asks for this by itself.
 - **Change PIN**: the same menu entry once a PIN exists. You type your current PIN first, then the new one twice.
 - **Remove PIN**: type your current PIN. Clasp is then off and never locks until you set a PIN again.
 
@@ -83,7 +84,7 @@ You reset Clasp by deleting its settings file over USB. This removes the PIN and
 2. Connect the Kindle to your computer with USB and open its drive.
 3. Open the `koreader` folder, then `settings`.
 4. Delete the file `clasp.lua`.
-5. Eject the Kindle and start KOReader. Clasp is off until you set a new PIN.
+5. Eject the Kindle and start KOReader. Clasp asks you to choose a new PIN, just like a fresh install.
 
 ## Limitations
 

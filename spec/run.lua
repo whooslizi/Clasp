@@ -2,7 +2,7 @@
 package.path = "clasp.koplugin/?.lua;spec/?.lua;" .. package.path
 
 local failed = 0
-for _, name in ipairs({ "matcher_spec", "confirm_spec" }) do
+for _, name in ipairs({ "matcher_spec", "confirm_spec", "updater_spec" }) do
     for test, fn in pairs(require(name)) do
         local ok, err = pcall(fn)
         print((ok and "ok   " or "FAIL ") .. name .. ": " .. test)
