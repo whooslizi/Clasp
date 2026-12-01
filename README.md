@@ -2,6 +2,8 @@
 
 A PIN lock screen for KOReader on a jailbroken Kindle.
 
+> **Warning:** Clasp was written with the help of AI agents (Claude). See [CLAUDE.md](CLAUDE.md) for the developer and agent notes. If you would rather not use software co-written with AI, please don't install it.
+
 ## Features
 
 - Locks when the sleep cover closes, when the power button is pressed, or after an idle timeout
