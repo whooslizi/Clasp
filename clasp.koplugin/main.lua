@@ -6,6 +6,7 @@ if not Device:isTouchDevice() then
     return { disabled = true }
 end
 
+local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
@@ -155,8 +156,9 @@ function Clasp:onResume()
     self:scheduleIdle()
 end
 
-local function info(text)
-    UIManager:show(InfoMessage:new{ text = text, timeout = 3 })
+-- sticky: stays up until tapped, for messages worth reading in full.
+local function info(text, sticky)
+    UIManager:show(InfoMessage:new{ text = text, timeout = not sticky and 3 or nil })
 end
 
 -- required: no Cancel button, used for the first-run setup.
@@ -253,16 +255,37 @@ end
 
 function Clasp:checkForUpdate()
     local current = dofile(self.path .. "/_meta.lua").version
-    local ok, tag, detail = pcall(Updater.fetchLatest)
-    local text
-    if not (ok and tag) then
-        text = T(_("Could not check for updates.\n\n%1"), tostring(ok and detail or tag))
-    elseif Updater.isNewer(tag, current) then
-        text = T(_("Clasp %1 is available. You have v%2.\n\nDownload it from:\n%3\n\nThen replace the clasp.koplugin folder and restart KOReader."), tag, current, detail)
-    else
-        text = T(_("Clasp v%1 is up to date."), current)
+    local ok, release, err = pcall(Updater.fetchLatest)
+    if not (ok and release) then
+        info(T(_("Could not check for updates.\n\n%1"), tostring(ok and err or release)), true)
+        return
     end
-    UIManager:show(InfoMessage:new{ text = text })
+    if not Updater.isNewer(release.tag, current) then
+        info(T(_("Clasp v%1 is up to date."), current))
+        return
+    end
+    if not release.zip then
+        info(T(_("Clasp %1 is available, but it has no download yet. See:\n%2"), release.tag, release.url), true)
+        return
+    end
+    UIManager:show(ConfirmBox:new{
+        text = T(_("Clasp %1 is available. You have v%2.\n\nDownload and install it now? Your PIN and settings are kept."), release.tag, current),
+        ok_text = _("Install"),
+        ok_callback = function() self:installUpdate(release) end,
+    })
+end
+
+function Clasp:installUpdate(release)
+    local progress = InfoMessage:new{ text = _("Downloading Clasp update...") }
+    UIManager:show(progress)
+    UIManager:forceRePaint()
+    local ok, installed, err = pcall(Updater.install, release.zip, self.path)
+    UIManager:close(progress)
+    if ok and installed then
+        UIManager:askForRestart(T(_("Clasp %1 is installed. Restart KOReader to use it."), release.tag))
+    else
+        info(T(_("The update failed. Clasp was not changed.\n\n%1"), tostring(ok and err or installed)), true)
+    end
 end
 
 local LOCKGATE_HELP = _([[Unlock when your PIN appears anywhere in what you type. Example: with PIN 131366, typing 19191919131366191919 unlocks.

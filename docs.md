@@ -12,7 +12,11 @@ Clasp is a casual privacy lock. It keeps someone from opening your current book 
 4. Eject the Kindle and restart KOReader.
 5. Clasp asks you to choose a PIN straight away. Type it, then type it again. Until you finish, it keeps asking.
 
-To see if there is a newer version, tap **Check for update** in the Clasp menu (this turns on Wi-Fi if needed). To update, download the new zip and replace the old `clasp.koplugin` folder the same way. Your PIN and settings are kept, because they live in a separate file.
+To update, tap **Check for update** in the Clasp menu (this turns on Wi-Fi if needed). If a newer version exists, tap **Install**: Clasp downloads it, swaps it in and offers to restart KOReader. If the download or install fails, your current version stays as it was. Your PIN and settings are always kept, because they live in a separate file.
+
+You can also update by hand: download the new zip and replace the old `clasp.koplugin` folder, as above.
+
+Updates come from the project's GitHub page over HTTPS and are not signed. Only update if you trust that page.
 
 Clasp needs a touchscreen. On a Kindle without one, it stays switched off.
 

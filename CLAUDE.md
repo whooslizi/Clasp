@@ -42,7 +42,9 @@ spec/
 | `LuaSettings:open`, `DataStorage:getSettingsDir()` | settings file | `frontend/luasettings.lua`, `datastorage.lua`, `plugins/autostandby.koplugin/main.lua` |
 | `require("ffi/sha2").sha256`, `.bin_to_hex` | hashing | koreader-base `ffi/sha2.lua` |
 | `NetworkMgr:runWhenOnline` | turn on Wi-Fi before the update check | `frontend/ui/network/manager.lua` |
-| `socket.http` with `ltn12` sink, `socketutil:set_timeout`, `rapidjson.decode` | GitHub releases API request | `plugins/exporter.koplugin/base.lua`, `frontend/socketutil.lua` |
+| `socket.http` with `ltn12` sink, `socketutil:set_timeout`, `rapidjson.decode` | GitHub releases API and zip download | `plugins/exporter.koplugin/base.lua`, `frontend/socketutil.lua` |
+| `Archiver.Reader` (`open`, `iterate`, `extractToPath`), `ffi/util.purgeDir` | unpack and clean up the update | koreader-base `ffi/archiver.lua`, `ffi/util.lua` |
+| `ConfirmBox`, `UIManager:askForRestart` | install prompt and restart | `frontend/ui/widget/confirmbox.lua`, `frontend/ui/uimanager.lua` |
 | `lfs.attributes(file, "mode")` | first-run detection | `frontend/luasettings.lua` |
 | `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
 
@@ -76,7 +78,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 - **Hashed sliding-window matching.** Only the salted hash and the PIN length are stored. Lockgate hashes every window of `pin_length` digits in the buffer (at most 29 for a 32-digit buffer) and compares against the stored hash. Auto mode with Lockgate only hashes the last window.
 - **Input swallowing.** The lock is `modal` and its `handleEvent` always returns `true`, so `UIManager:sendEvent` stops before ReaderUI. Gestures from `gestures.koplugin` are touch zones on ReaderUI, so they never see the event. Power-button handling happens at the device layer and is unaffected.
 - **First run.** If `clasp.lua` does not exist when the plugin loads, the first `Clasp` instance opens the set-PIN flow with no Cancel button, and starts over on a mismatch. Removing a PIN later keeps the file, so it does not ask again.
-- **Update check only.** Check for update reports a newer release and its URL; it does not download or install anything.
+- **In-app update.** `updater.lua` reads the latest GitHub release, downloads its `clasp.koplugin-<tag>.zip` asset (following redirects, HTTPS only), extracts it into `plugins/clasp-update/` with `ffi/archiver`, checks for `main.lua` and `_meta.lua`, then renames the installed folder to `clasp-previous` and the new one into place. Work folders never end in `.koplugin`, so PluginLoader ignores them; any failure leaves the installed version untouched. Updates are not signed: whoever can publish a release on `Updater.REPO` can change the lock.
 - **Wallpaper is a copy of the sleep screen.** On Resume, before anything repaints, `main.lua` copies the framebuffer, which still shows KOReader's sleep screen. It only does this when `screensaver_type` is an image mode with a background, and in portrait; otherwise the copy could be the book page. Idle and Lock now reuse the last copy. Clasp never builds or draws the screensaver itself.
 - **Touch only.** On devices without a touchscreen the plugin returns `{ disabled = true }`, since the keypad could not be used.
 
