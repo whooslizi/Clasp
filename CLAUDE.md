@@ -30,4 +30,4 @@ These are standing instructions for anyone (human or agent) working in this repo
 7. Do not assume the Kindle model. Use KOReader's device abstraction (`Device:...`), never model-specific paths or behavior.
 8. No filler: no placeholder features, no dead code, no "TODO: implement later" in committed code.
 9. User-facing strings say "Clasp", never "screenlock".
-10. `AGENTS.md` is a byte-for-byte copy of this file. Update both in the same commit.
+10. `AGENTS.md` contains only the text `CLAUDE.md`, pointing agents here. Do not copy this file into it.
