@@ -1,0 +1,1 @@
+# koplugin.screenlock
