@@ -1,19 +1,9 @@
---[[--
-Lock-screen input rules: the digit buffer and what each key press decides.
-Pure Lua, no KOReader dependencies.
-
-`opts` fields: auto (bool), lockgate (bool), len (stored PIN length),
-hash (digits -> hex, salt applied), target (stored hash).
-Decisions are "unlock", "wrong" (count a failure, clear the buffer) or nil (keep typing).
---]]
-
 local Matcher = require("matcher")
 
 local Confirm = {
     MAX_BUFFER = 32,
 }
 
--- Appends a digit; past MAX_BUFFER the oldest digits fall off (rolling window).
 function Confirm.push(buf, digit)
     buf = buf .. digit
     if #buf > Confirm.MAX_BUFFER then

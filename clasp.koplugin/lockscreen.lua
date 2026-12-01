@@ -1,8 +1,3 @@
---[[--
-Full-screen PIN keypad. While shown it swallows every event, so nothing
-reaches the reader, its gestures or the menu underneath.
---]]
-
 local Blitbuffer = require("ffi/blitbuffer")
 local ButtonTable = require("ui/widget/buttontable")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -24,7 +19,7 @@ local Screen = Device.screen
 
 local MAX_ATTEMPTS = 5       -- wrong PINs in a row before the cooldown
 local COOLDOWN_SECONDS = 10
-local MESSAGE_SECONDS = 1.5  -- how long "Wrong PIN" stays up
+local MESSAGE_SECONDS = 1.5
 local MAX_DOTS = 12          -- the buffer can be longer (Lockgate); the dots stop growing here
 
 local LockScreen = InputContainer:extend{
@@ -32,7 +27,7 @@ local LockScreen = InputContainer:extend{
     modal = true,
     covers_fullscreen = true,
     opts = nil,      -- Confirm options: auto, lockgate, len, hash, target
-    on_unlock = nil, -- called once the widget is closed
+    on_unlock = nil,
 }
 
 function LockScreen:init()
@@ -125,15 +120,14 @@ function LockScreen:init()
     }
 end
 
--- Swallow every event, the same way ScreenSaverLockWidget does
--- (frontend/ui/widget/screensaverlockwidget.lua): returning true stops
--- UIManager:sendEvent before ReaderUI, gestures.koplugin or the menu see it.
+-- Returning true stops UIManager:sendEvent here, so ReaderUI and its gestures never see input
+-- (same as frontend/ui/widget/screensaverlockwidget.lua).
 function LockScreen:handleEvent(event)
     InputContainer.handleEvent(self, event)
     return true
 end
 
--- Fail open: if a key handler errors, log it and unlock rather than trap the reader.
+-- Fail open: unlock on error rather than trap the reader.
 function LockScreen:guard(fn)
     return function()
         local ok, err = pcall(fn)

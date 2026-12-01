@@ -23,13 +23,12 @@ local PinStore = require("pinstore")
 -- Shared by every Clasp instance: ReaderUI and FileManager each create their own.
 local settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/clasp.lua")
 local active_lock = nil
-local pin_dialog = nil -- the open set/change/remove PIN dialog, if any
+local pin_dialog = nil
 
 local function hasPin()
     return settings:has("hash")
 end
 
--- Idempotent: never stacks a second lock, and never locks over a PIN dialog.
 local function lock()
     if active_lock or UIManager:isWidgetShown(pin_dialog) or not hasPin() then
         return
@@ -51,7 +50,6 @@ local function lock()
     if ok then
         active_lock = widget
     else
-        -- Fail open: a broken lock must never leave the reader unusable.
         logger.err("Clasp: could not show the lock screen:", err)
         if widget then UIManager:close(widget, "full") end
     end
@@ -66,7 +64,7 @@ function Clasp:init()
     self.ui.menu:registerToMainMenu(self)
     self.idle_task = function() self:checkIdle() end
     self.last_input = UIManager:getElapsedTimeSinceBoot()
-    -- Same input hook as plugins/autosuspend.koplugin/main.lua; it also wraps onCloseWidget to unregister.
+    -- As in plugins/autosuspend.koplugin/main.lua; the hook also unregisters on onCloseWidget.
     UIManager.event_hook:registerWidget("InputEvent", self)
     self:scheduleIdle()
 end
@@ -90,7 +88,6 @@ function Clasp:scheduleIdle(seconds)
     end
 end
 
--- Inputs only stamp last_input; the timer re-arms itself for the time left, like autosuspend does.
 function Clasp:checkIdle()
     local remaining = idleTimeout() - time.to_number(UIManager:getElapsedTimeSinceBoot() - self.last_input)
     if remaining > 0 then
@@ -101,8 +98,7 @@ function Clasp:checkIdle()
     self:scheduleIdle()
 end
 
--- Locks on the Resume that follows a Suspend, so the lock is never drawn over the screensaver.
--- Sleep cover and power button both arrive here (frontend/device/generic/device.lua: _beforeSuspend, _afterResume).
+-- Lock on the Resume after a Suspend, so the lock is never drawn over the screensaver.
 function Clasp:onSuspend()
     UIManager:unschedule(self.idle_task)
     self.lock_pending = settings:nilOrTrue("lock_on_suspend") and hasPin() and not UIManager:isWidgetShown(pin_dialog)
@@ -121,7 +117,6 @@ local function info(text)
     UIManager:show(InfoMessage:new{ text = text, timeout = 3 })
 end
 
--- Numeric password prompt; on_done gets the typed text when the user presses OK.
 local function askPin(title, on_done)
     pin_dialog = InputDialog:new{
         title = title,
@@ -157,7 +152,6 @@ local function checkPin(pin)
         PinStore.hasher(settings:readSetting("salt")), settings:readSetting("hash"))
 end
 
--- Runs next_step only after the current PIN is entered correctly (or right away if none is set).
 local function withCurrentPin(next_step)
     if not hasPin() then
         return next_step()

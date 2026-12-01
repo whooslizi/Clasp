@@ -7,7 +7,6 @@ local function opts(auto, lockgate)
     return { auto = auto, lockgate = lockgate, len = #PIN, hash = hash, target = hash(PIN) }
 end
 
--- Feeds digits one by one, returning the first decision and the buffer at that point.
 local function type_digits(digits, o)
     local buf = ""
     for d in digits:gmatch("%d") do
