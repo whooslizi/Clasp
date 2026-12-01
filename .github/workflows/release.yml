@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    branches: [eoleun]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from _meta.lua
+        id: meta
+        run: |
+          version=$(sed -n 's/^ *version = "\(.*\)",$/\1/p' clasp.koplugin/_meta.lua)
+          test -n "$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.check.outputs.exists != 'true'
+        run: zip -r "clasp.koplugin-${{ steps.meta.outputs.tag }}.zip" clasp.koplugin
+
+      - name: Publish release
+        if: steps.check.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            "clasp.koplugin-${{ steps.meta.outputs.tag }}.zip" \
+            --target "${{ github.sha }}" \
+            --title "Clasp ${{ steps.meta.outputs.tag }}" \
+            --generate-notes
