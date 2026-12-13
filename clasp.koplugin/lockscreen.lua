@@ -74,6 +74,16 @@ function LockScreen:init()
             CenterContainer:new{ dimen = Geom:new{ w = width, h = Screen:scaleBySize(60) }, self.dots },
         },
     }
+    if Device:hasBattery() then
+        -- Read once, since the lock is up briefly. Same symbol as the reader footer (readerfooter.lua).
+        local powerd = Device:getPowerDevice()
+        local capacity = powerd:getCapacity()
+        table.insert(self.status[1], 1, TextWidget:new{
+            text = powerd:getBatterySymbol(powerd:isCharged(), powerd:isCharging(), capacity) .. " " .. capacity .. "%",
+            face = Font:getFace("ffont", 16),
+        })
+        table.insert(self.status[1], 2, VerticalSpan:new{ width = Size.span.vertical_default })
+    end
 
     local function key(digit)
         return {

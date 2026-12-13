@@ -46,7 +46,7 @@ Clasp does not lock while you are in the middle of setting, changing or removing
 
 The keypad sits in a white box in the middle of the screen. Behind it, Clasp shows the image from your last KOReader sleep screen (the book cover or image you picked under Settings > Screen > Sleep screen > Wallpaper). If the sleep screen is not set to an image, or the Kindle has not slept yet, the background is plain white. Choose **Keypad size** (Small, Medium or Large) in the Clasp menu to show more or less of the image.
 
-The top line says **Enter PIN**. Under it, a star appears for each digit you type; at most 12 stars are shown, even if you type more.
+At the top of the white box, a small battery icon shows the charge level from when the lock appeared. Under it, **Enter PIN**, and under that a star appears for each digit you type; at most 12 stars are shown, even if you type more.
 
 | Button | What it does |
 |---|---|

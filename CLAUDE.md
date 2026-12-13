@@ -47,6 +47,7 @@ spec/
 | `ConfirmBox`, `UIManager:askForRestart` | install prompt and restart | `frontend/ui/widget/confirmbox.lua`, `frontend/ui/uimanager.lua` |
 | `lfs.attributes(file, "mode")` | first-run detection | `frontend/luasettings.lua` |
 | `ges_events.Swipe` with `GestureRange`, `Device:getPowerDevice()` (`frontlightIntensity`, `setIntensity`, `turnOffFrontlight`, `updateResumeFrontlightState`), `Device:hasFrontlight()` | swipe brightness on the lock screen | `frontend/ui/widget/screensaverlockwidget.lua`, `frontend/device/devicelistener.lua`, `frontend/device/generic/powerd.lua` |
+| `Device:hasBattery()`, `powerd:getCapacity`, `isCharging`, `isCharged`, `getBatterySymbol`, font `ffont` | battery line on the lock screen | `frontend/device/generic/powerd.lua`, `frontend/apps/reader/modules/readerfooter.lua` |
 | `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
 
 ## Settings
