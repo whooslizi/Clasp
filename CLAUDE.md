@@ -46,6 +46,7 @@ spec/
 | `Archiver.Reader` (`open`, `iterate`, `extractToPath`), `ffi/util.purgeDir` | unpack and clean up the update | koreader-base `ffi/archiver.lua`, `ffi/util.lua` |
 | `ConfirmBox`, `UIManager:askForRestart` | install prompt and restart | `frontend/ui/widget/confirmbox.lua`, `frontend/ui/uimanager.lua` |
 | `lfs.attributes(file, "mode")` | first-run detection | `frontend/luasettings.lua` |
+| `ges_events.Swipe` with `GestureRange`, `Device:getPowerDevice()` (`frontlightIntensity`, `setIntensity`, `turnOffFrontlight`, `updateResumeFrontlightState`), `Device:hasFrontlight()` | swipe brightness on the lock screen | `frontend/ui/widget/screensaverlockwidget.lua`, `frontend/device/devicelistener.lua`, `frontend/device/generic/powerd.lua` |
 | `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
 
 ## Settings

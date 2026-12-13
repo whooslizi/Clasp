@@ -56,7 +56,9 @@ The top line says **Enter PIN**. Under it, a star appears for each digit you typ
 
 A wrong PIN shows **Wrong PIN** for a moment and clears what you typed. After 5 wrong PINs in a row, the keypad stops responding for 10 seconds.
 
-While the lock screen is up, nothing else on the Kindle's screen reacts: no page turns, menus or gestures. The power button still puts the Kindle to sleep.
+Swipe up anywhere on the lock screen to brighten the frontlight and swipe down to dim it. A longer swipe changes it more. This does nothing on a Kindle without a frontlight, or during the 10-second wait.
+
+While the lock screen is up, nothing else on the Kindle's screen reacts: no page turns, menus or other gestures. The power button still puts the Kindle to sleep.
 
 ## Lockgate
 

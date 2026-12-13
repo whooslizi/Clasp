@@ -5,6 +5,7 @@ local Device = require("device")
 local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Size = require("ui/size")
 local TextWidget = require("ui/widget/textwidget")
@@ -47,6 +48,9 @@ function LockScreen:init()
 
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
+    if Device:hasFrontlight() then
+        self.ges_events.Swipe = { GestureRange:new{ ges = "swipe", range = self.dimen } }
+    end
     local width = math.floor(math.min(sw, sh) * (LockScreen.SIZES[self.size] or LockScreen.SIZES.medium))
     local key_height = math.floor(width / 6)
     local icon_size = math.floor(key_height / 2)
@@ -150,6 +154,27 @@ function LockScreen:guard(fn)
             self:unlock()
         end
     end
+end
+
+local function changeFrontlight(dir, distance)
+    local powerd = Device:getPowerDevice()
+    local x = math.min(1, distance / (Screen:getHeight() * 0.8))
+    local new = powerd:frontlightIntensity() + dir * math.ceil(powerd.fl_max * x * x / 2)
+    if new <= 0 then
+        powerd:turnOffFrontlight()
+    else
+        powerd:setIntensity(new)
+    end
+    powerd:updateResumeFrontlightState()
+end
+
+-- Vertical swipes change the frontlight, scaled like DeviceListener:onChangeFlIntensity
+-- (frontend/device/devicelistener.lua).
+function LockScreen:onSwipe(_, ges)
+    local dir = ges.direction == "north" and 1 or ges.direction == "south" and -1
+    if not dir or self.cooling_down then return true end
+    self:guard(function() changeFrontlight(dir, ges.distance) end)()
+    return true
 end
 
 function LockScreen:unlock()
