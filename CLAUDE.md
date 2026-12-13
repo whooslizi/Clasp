@@ -86,7 +86,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 
 ## Releases
 
-`.github/workflows/release.yml` runs on every push to `eoleun`. It runs the unit tests, reads `version` from `clasp.koplugin/_meta.lua`, zips `clasp.koplugin/` and publishes a GitHub release tagged `v<version>`. If that tag already has a release, it does nothing. To ship, bump `version` in `_meta.lua`. It can also be started by hand from the Actions tab (Run workflow); it only releases from `eoleun`.
+`.github/workflows/release.yml` runs on every push to `eoleun` and publishes a release each time. It runs the unit tests and reads `version` from `clasp.koplugin/_meta.lua`. If `v<version>` is already released, it takes the next free patch number (`0.4.1` taken, so `0.4.2`) and writes that into the zipped `_meta.lua` only, not into the repo. Then it zips `clasp.koplugin/` and publishes the release. Bump `version` by hand for a minor or major release. It can also be started by hand from the Actions tab (Run workflow); it only releases from `eoleun`.
 
 ## Agent rules
 

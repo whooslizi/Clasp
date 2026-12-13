@@ -20,28 +20,28 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
           lua5.1 spec/run.lua
 
-      - name: Read version from _meta.lua
+      - name: Pick the release version
         id: meta
-        run: |
-          version=$(sed -n 's/^ *version = "\(.*\)",$/\1/p' clasp.koplugin/_meta.lua)
-          test -n "$version"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-
-      - name: Skip if this version is already released
-        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          fi
+          version=$(sed -n 's/^ *version = "\(.*\)",$/\1/p' clasp.koplugin/_meta.lua)
+          test -n "$version"
+          # Every push releases: if this version is taken, use the next free patch number.
+          base=${version%.*}
+          patch=${version##*.}
+          while gh release view "v$base.$patch" >/dev/null 2>&1; do
+            patch=$((patch + 1))
+          done
+          version="$base.$patch"
+          sed -i "s/^\( *version = \)\".*\",$/\1\"$version\",/" clasp.koplugin/_meta.lua
+          grep -q "version = \"$version\"," clasp.koplugin/_meta.lua
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
       - name: Build zip
-        if: steps.check.outputs.exists != 'true'
         run: zip -r "clasp.koplugin-${{ steps.meta.outputs.tag }}.zip" clasp.koplugin
 
       - name: Publish release
-        if: steps.check.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
