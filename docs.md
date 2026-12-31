@@ -42,6 +42,12 @@ Clasp only locks while a PIN is set.
 
 Clasp does not lock while you are in the middle of setting, changing or removing your PIN.
 
+## The frontlight and sleep
+
+With **Frontlight off on suspend** (on by default), Clasp turns the frontlight off when the Kindle goes to sleep (cover closed or power button pressed) and turns it back on when it wakes, at the same brightness as before. Without this the light stays on under the closed cover and slowly drains the battery.
+
+It does nothing on a Kindle without a frontlight, and nothing while no PIN is set.
+
 ## The lock screen
 
 The keypad sits in a white box in the middle of the screen. Behind it, Clasp shows the image from your last KOReader sleep screen (the book cover or image you picked under Settings > Screen > Sleep screen > Wallpaper). If the sleep screen is not set to an image, or the Kindle has not slept yet, the background is plain white. Choose **Keypad size** (Small, Medium or Large) in the Clasp menu to show more or less of the image.

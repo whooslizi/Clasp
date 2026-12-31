@@ -47,6 +47,7 @@ spec/
 | `ConfirmBox`, `UIManager:askForRestart` | install prompt and restart | `frontend/ui/widget/confirmbox.lua`, `frontend/ui/uimanager.lua` |
 | `lfs.attributes(file, "mode")` | first-run detection | `frontend/luasettings.lua` |
 | `ges_events.Swipe` with `GestureRange`, `Device:getPowerDevice()` (`frontlightIntensity`, `setIntensity`, `turnOffFrontlight`, `updateResumeFrontlightState`), `Device:hasFrontlight()` | swipe brightness on the lock screen | `frontend/ui/widget/screensaverlockwidget.lua`, `frontend/device/devicelistener.lua`, `frontend/device/generic/powerd.lua` |
+| `Device:hasFrontlight()`, `powerd:isFrontlightOn`, `turnOffFrontlight`, `turnOnFrontlight` | frontlight off across suspend, restored on resume | `frontend/device/generic/powerd.lua`, `frontend/device/kobo/powerd.lua` (`beforeSuspend`, `_suspendFrontlight`, `_resumeFrontlight`), `frontend/device/kindle/powerd.lua` (`beforeSuspend` leaves it on) |
 | `Device:hasBattery()`, `powerd:getCapacity`, `isCharging`, `isCharged`, `getBatterySymbol`, font `ffont` | battery line on the lock screen | `frontend/device/generic/powerd.lua`, `frontend/apps/reader/modules/readerfooter.lua` |
 | `Device:isTouchDevice()` | disable the plugin without a touchscreen | `frontend/device/generic/device.lua` |
 
@@ -60,6 +61,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 | `hash` | `sha256(salt .. pin)`, hex | unset; no hash means no lock |
 | `pin_length` | digits in the PIN, needed for window matching | unset |
 | `lock_on_suspend` | lock on wake after cover or power button | `true` (nil counts as true) |
+| `frontlight_off_on_suspend` | turn the frontlight off while asleep, back on on wake | `true` (nil counts as true) |
 | `set_time` | idle lock in minutes, `0` = off | `0` |
 | `lockgate` | substring unlock | `false` |
 | `confirm_mode` | `"manual"` or `"auto"` | `"manual"` |
@@ -75,6 +77,7 @@ All in `koreader/settings/clasp.lua` (`DataStorage:getSettingsDir() .. "/clasp.l
 ## Design decisions
 
 - **Flag on suspend, lock on resume.** `onSuspend` only sets `lock_pending`; `onResume` shows the lock. Drawing during suspend would fight the screensaver and the suspend refresh.
+- **Frontlight off across suspend.** Kindle's powerd does not turn the frontlight off when the device suspends, so Clasp does it in `onSuspend` and turns it back on in `onResume`, the way Kobo's powerd does for itself. `fl_was_on` is set only while the light is still on, so a second Suspend while already asleep, or a second Clasp instance (one per ReaderUI/FileManager), cannot overwrite the remembered state; `turnOffFrontlight` keeps the old intensity, so `turnOnFrontlight` restores it. On Kobo the powerd calls are redundant but idempotent.
 - **Idempotent lock.** `lock()` returns early if a lock is up, a PIN dialog is shown, or no PIN is set. The idle timer keeps running while locked and just no-ops.
 - **Fail open.** `lock()` runs inside `pcall`; on error it logs with `logger.err` and leaves the reader unlocked. Every keypad callback is wrapped the same way and unlocks on error. Nothing about the lock state is saved, so a restart always comes up unlocked.
 - **Hashed sliding-window matching.** Only the salted hash and the PIN length are stored. Lockgate hashes every window of `pin_length` digits in the buffer (at most 29 for a 32-digit buffer) and compares against the stored hash. Auto mode with Lockgate only hashes the last window.

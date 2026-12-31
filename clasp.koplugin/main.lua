@@ -138,13 +138,41 @@ function Clasp:checkIdle()
     self:scheduleIdle()
 end
 
+-- Kindle's powerd leaves the frontlight on across a suspend (frontend/device/kindle/powerd.lua,
+-- beforeSuspend), so the light would glow under the closed cover and drain the battery.
+-- Do here what Kobo's powerd does for itself (frontend/device/kobo/powerd.lua, beforeSuspend,
+-- _suspendFrontlight and _resumeFrontlight): off on Suspend, back on on Resume.
+function Clasp:suspendFrontlight()
+    if not (settings:nilOrTrue("frontlight_off_on_suspend") and hasPin() and Device:hasFrontlight()) then
+        return
+    end
+    local powerd = Device:getPowerDevice()
+    -- Record only while the light is still on: a second Suspend while already asleep
+    -- (power button in screen saver mode) or another Clasp instance must not overwrite
+    -- the remembered state with "off". turnOffFrontlight keeps the old intensity, so
+    -- turnOnFrontlight restores it.
+    if powerd:isFrontlightOn() then
+        self.fl_was_on = true
+        powerd:turnOffFrontlight()
+    end
+end
+
+function Clasp:resumeFrontlight()
+    if self.fl_was_on then
+        self.fl_was_on = nil
+        Device:getPowerDevice():turnOnFrontlight()
+    end
+end
+
 -- Lock on the Resume after a Suspend, so the lock is never drawn over the screensaver.
 function Clasp:onSuspend()
     UIManager:unschedule(self.idle_task)
     self.lock_pending = settings:nilOrTrue("lock_on_suspend") and hasPin() and not UIManager:isWidgetShown(pin_dialog)
+    self:suspendFrontlight()
 end
 
 function Clasp:onResume()
+    self:resumeFrontlight()
     if hasPin() then
         captureWallpaper()
     end
@@ -325,6 +353,15 @@ function Clasp:addToMainMenu(menu_items)
                 checked_func = function() return settings:nilOrTrue("lock_on_suspend") end,
                 callback = function()
                     settings:flipNilOrTrue("lock_on_suspend")
+                    settings:flush()
+                end,
+            },
+            {
+                text = _("Frontlight off on suspend"),
+                help_text = _("Turn the frontlight off while the Kindle sleeps, and back on when it wakes."),
+                checked_func = function() return settings:nilOrTrue("frontlight_off_on_suspend") end,
+                callback = function()
+                    settings:flipNilOrTrue("frontlight_off_on_suspend")
                     settings:flush()
                 end,
             },
